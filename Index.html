@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Globo da Sorte</title>
+<style>
+  * { box-sizing: border-box; font-family: Arial, sans-serif; margin: 0; padding: 0; }
+  html, body { height: 100dvh; width: 100%; overflow: hidden; background: #1e272e; color: #fff; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 6px 10px 10px; }
+  header { text-align: center; margin-bottom: 4px; }
+  h1 { color: #ffdd59; font-size: 18px; line-height: 1.1; }
+  p { color: #d2dae2; font-size: 11px; margin-top: 2px; }
+  .top-area { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; flex: 1; }
+  .globe-wrap { display: flex; flex-direction: column; align-items: center; }
+  .globe { width: 225px; height: 225px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.3), rgba(255,255,255,0.04)); border: 5px solid #808e9b; box-shadow: inset 0 0 20px rgba(0,0,0,0.6); position: relative; overflow: hidden; transition: width 0.4s ease, height 0.4s ease; }
+  body.drawing .top-area { flex: 0; }
+  body.drawing .globe { width: 118px; height: 118px; border-width: 4px; }
+  body.drawing .hist { display: grid; }
+  .rotor { width: 100%; height: 100%; position: absolute; top: 0; left: 0; border-radius: 50%; border: 3px dashed rgba(255, 221, 89, 0.45); }
+  .rotor::before, .rotor::after { content: ''; position: absolute; background: rgba(255, 255, 255, 0.22); }
+  .rotor::before { width: 100%; height: 5px; top: calc(50% - 2.5px); left: 0; }
+  .rotor::after { width: 5px; height: 100%; left: calc(50% - 2.5px); top: 0; }
+  .globe.spin .rotor { animation: spinAnti 2.5s linear infinite; }
+  @keyframes spinAnti { 0% { transform: rotate(0deg); } 100% { transform: rotate(-360deg); } }
+  .mini { width: 18px; height: 18px; border-radius: 50%; position: absolute; font-size: 8px; font-weight: bold; color: #1e272e; display: flex; justify-content: center; align-items: center; z-index: 2; transition: 0.4s; }
+  body.drawing .mini { width: 14px; height: 14px; font-size: 7px; }
+  .spin .mini:nth-child(3n) { animation: floatA 1.4s infinite alternate ease-in-out; }
+  .spin .mini:nth-child(3n+1) { animation: floatB 1.3s infinite alternate ease-in-out; }
+  .spin .mini:nth-child(3n+2) { animation: floatC 1.5s infinite alternate ease-in-out; }
+  @keyframes floatA { 0% { transform: translate(0, 0); } 50% { transform: translate(-28px, -48px); } 100% { transform: translate(20px, -25px); } }
+  @keyframes floatB { 0% { transform: translate(0, 0); } 50% { transform: translate(24px, -54px); } 100% { transform: translate(-20px, -20px); } }
+  @keyframes floatC { 0% { transform: translate(0, 0); } 50% { transform: translate(-12px, -58px); } 100% { transform: translate(24px, -32px); } }
+  .chute { width: 46px; height: 46px; margin-top: -10px; background: #485460; border-radius: 6px 6px 24px 24px; display: flex; justify-content: center; align-items: center; border: 2px solid #808e9b; z-index: 3; }
+  .ball { width: 35px; height: 35px; border-radius: 50%; background: #ffdd59; color: #1e272e; font-size: 15px; font-weight: bold; display: flex; justify-content: center; align-items: center; opacity: 0; transform: translateY(-14px); transition: 0.3s; }
+  .ball.drop { opacity: 1; transform: translateY(0); }
+  .hist { display: none; grid-template-columns: repeat(8, 25px); justify-content: center; gap: 4px; min-height: 54px; align-content: center; }
+  .h-ball { width: 25px; height: 25px; border-radius: 50%; background: #0fbcf9; color: #1e272e; font-weight: bold; display: flex; justify-content: center; align-items: center; font-size: 11px; }
+  .h-ball.match { background: #05c46b; color: #fff; box-shadow: 0 0 6px #05c46b; }
+  .bottom-area { margin-top: auto; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  #msg { font-size: 12px; font-weight: bold; text-align: center; color: #ffdd59; min-height: 15px; }
+  .btns { display: flex; gap: 8px; margin-bottom: 2px; flex-wrap: wrap; justify-content: center; }
+  .act { padding: 8px 18px; font-size: 13px; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; color: #fff; }
+  #draw { background: #05c46b; }
+  #draw:disabled { background: #485460; color: #808e9b; cursor: not-allowed; }
+  #reset { background: #ff5e57; display: none; }
+  #btn-ver-voucher { background: #ffa801; color: #1e272e; display: none; }
+  .board { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; width: 100%; max-width: 400px; background: #2f3640; padding: 7px; border-radius: 10px; border: 2px solid #485460; }
+  .n { aspect-ratio: 1 / 1; max-height: 33px; width: 100%; border: none; border-radius: 50%; background: #485460; color: #fff; font-size: 12px; font-weight: bold; cursor: pointer; display: flex; justify-content: center; align-items: center; }
+  .n.sel { background: #ffdd59; color: #1e272e; }
+  .n.hit, .n.sel.hit { background-color: #05c46b !important; color: #fff !important; box-shadow: 0 0 8px #05c46b; }
+  .btn-lojista-cta { background: transparent; border: 1px dashed #25D366; color: #25D366; font-size: 11px; font-weight: bold; padding: 6px 12px; border-radius: 20px; cursor: pointer; margin-top: 2px; transition: 0.2s; }
+  .btn-lojista-cta:hover { background: rgba(37, 211, 102, 0.12); }
+  @media (min-width: 768px) {
+    html, body { height: auto; min-height: 100vh; overflow-y: auto; }
+    body { padding: 20px; gap: 14px; }
+    h1 { font-size: 28px; }
+    p { font-size: 15px; margin-top: 4px; }
+    .top-area { flex: 0; gap: 12px; }
+    .globe, body.drawing .globe { width: 156px; height: 156px; border-width: 5px; }
+    .mini, body.drawing .mini { width: 18px; height: 18px; font-size: 8px; }
+    .chute { width: 56px; height: 56px; margin-top: -12px; border-width: 3px; }
+    .ball { width: 44px; height: 44px; font-size: 18px; }
+    .hist, body.drawing .hist { display: flex; flex-wrap: wrap; justify-content: center; max-width: 440px; gap: 6px; min-height: 36px; }
+    .h-ball { width: 34px; height: 34px; font-size: 14px; }
+    .bottom-area { margin-top: 0; gap: 12px; }
+    #msg { font-size: 17px; }
+    .act { padding: 11px 24px; font-size: 15px; }
+    .board { max-width: 480px; gap: 8px; padding: 16px; }
+    .n { max-height: 40px; font-size: 14px; }
+    .btn-lojista-cta { font-size: 13px; padding: 8px 16px; }
+  }
+  .modal-bg { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.92); z-index: 99; justify-content: center; align-items: center; padding: 12px; overflow-y: auto; }
+  .modal-box { background: #2f3640; border: 2px solid #05c46b; border-radius: 12px; padding: 16px; max-width: 370px; width: 100%; text-align: center; max-height: 92dvh; overflow-y: auto; }
+  .badge-oferta { background: #05c46b; color: #fff; font-size: 10px; font-weight: bold; padding: 3px 8px; border-radius: 20px; display: inline-block; margin-bottom: 6px; text-transform: uppercase; }
+  .timer-bar { width: 100%; height: 4px; background: #1e272e; border-radius: 4px; overflow: hidden; margin-bottom: 8px; }
+  .timer-fill { height: 100%; width: 100%; background: #ffdd59; }
+  .btn-loja { display: block; background: #05c46b; color: #fff; text-decoration: none; padding: 10px; border-radius: 6px; font-weight: bold; font-size: 13px; width: 100%; border: none; cursor: pointer; margin-top: 6px; }
+  .btn-wpp-share { background: #25D366; color: #1e272e; }
+  .btn-close { width: 100%; background: transparent; color: #808e9b; border: 1px solid #485460; padding: 7px; border-radius: 6px; font-size: 11px; cursor: pointer; margin-top: 6px; }
+  .lock-alert { background: rgba(255, 94, 87, 0.15); border: 1px solid #ff5e57; color: #ffdd59; font-size: 11px; padding: 8px; border-radius: 6px; margin-bottom: 8px; line-height: 1.4; }
+  .banner-teste { background: #ff5e57; color: #fff; font-size: 11px; font-weight: bold; padding: 4px 10px; border-radius: 4px; margin-bottom: 4px; width: 100%; max-width: 480px; text-align: center; }
+  .regra-box { background: rgba(255, 221, 89, 0.12); border: 1px solid #ffdd59; color: #ffdd59; font-size: 11px; padding: 6px 8px; border-radius: 6px; margin-bottom: 8px; font-weight: bold; }
+</style>
+</head>
+<body>
+<div id="aviso-modo-teste" class="banner-teste" style="display:none;">⚠️ Sistema está em modo true, lembrar de colocar em modo false.</div>
+<header>
+  <h1>Globo da Sorte</h1>
+  <p>Escolha <strong>05 números</strong> e inicie o sorteio (15 bolas)</p>
+</header>
+<div class="top-area">
+  <div class="globe-wrap"><div class="globe" id="globe"><div class="rotor"></div></div><div class="chute"><div class="ball" id="ball">--</div></div></div>
+  <div class="hist" id="hist"></div>
+</div>
+<div class="bottom-area">
+  <div id="msg">Selecione 5 números para começar.</div>
+  <div class="btns">
+    <button type="button" id="draw" class="act" disabled>Iniciar Sorteio</button>
+    <button type="button" id="reset" class="act">Jogar Novamente</button>
+    <button type="button" id="btn-ver-voucher" class="act">🎟️ Meu Voucher</button>
+  </div>
+  <div class="board" id="board"></div>
+  <button type="button" id="btn-cadastrar-loja" class="btn-lojista-cta">🏪 É lojista? Cadastre sua loja GRÁTIS por 120 dias!</button>
+</div>
+
+<div class="modal-bg" id="offer-modal">
+  <div class="modal-box">
+    <span class="badge-oferta" id="offer-step">Voucher Desbloqueado!</span>
+    <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
+    <h3 style="color:#ffdd59; margin: 6px 0; font-size:17px;" id="pop-status">Você Ganhou!</h3>
+    <div id="regra-minima-box" class="regra-box" style="display:none;">🛒 Válido para compras acima de R$ 99,00 (não cumulativo)</div>
+    <p style="color:#d2dae2; font-size:12px; line-height:1.35; margin-bottom:10px;" id="pop-desc">Informe seu WhatsApp com DDD para gerar seu voucher.</p>
+    <div id="lock-box" class="lock-alert" style="display:none;"></div>
+    <div id="wpp-box" style="margin-bottom:10px;">
+      <input type="tel" id="user-wpp" placeholder="Ex: (31) 99999-9999" maxlength="15" style="width:100%; padding:9px; border-radius:6px; border:2px solid #05c46b; background:#1e272e; color:#fff; font-size:14px; text-align:center; outline:none;">
+    </div>
+    <div id="voucher-preview" style="display:none; background:#1e272e; border:1px dashed #ffdd59; border-radius:8px; padding:10px; margin-bottom:10px; text-align:left; font-size:12px; color:#d2dae2; line-height:1.6;"></div>
+    <button type="button" class="btn-loja" id="btn-start-pop">Gerar Voucher e Buscar Parceiros Próximos</button>
+    <button type="button" class="btn-loja" id="btn-copy-wpp" style="display:none;">📋 Copiar Voucher e Links</button>
+    <a id="btn-share-wpp" href="#" target="_blank" rel="noopener noreferrer" class="btn-loja btn-wpp-share" style="display:none; text-align:center;">📲 Compartilhar no WhatsApp e Liberar Novo Cupom</a>
+    <button type="button" class="btn-close" id="btn-close-offer">Fechar</button>
+  </div>
+</div>
+
+<script>
+  const hostScript = "script" + "." + "google" + "." + "com";
+  const GOOGLE_SCRIPT_URL = "https://" + hostScript + "/macros/s/AKfycbywA94mJUEI01dL3LdtrHM5jEEHPNNgRcpYl-DrWd6kKUQF8StRIyIY5vuiu56gxZcR6Q/exec";
+  const ID_PLANILHA = "1w6EFAOw7WUwZUkGg2FlofXzXAdWwGmizxkhA_pAQ1yY";
+  const hostPlanilha = "docs" + "." + "google" + "." + "com";
+  const URL_GVIZ = "https://" + hostPlanilha + "/spreadsheets/d/" + ID_PLANILHA + "/gviz/tq?tqx=out:json&sheet=" + encodeURIComponent("Página2");
+
+  // =========================================================================
+  // ATENÇÃO: Sistema está em modo false (produção). Mude para true para testar.
+  // =========================================================================
+  const MODO_TESTE = false;
+
+  const TEMPO_TRAVA_MS = MODO_TESTE ? 0 : (48 * 60 * 60 * 1000);
+  const CHAVE_TRAVA = "globo_voucher_48h";
+  const CHAVE_BONUS = "globo_bonus_indicacao";
+  const CHAVE_ULTIMO_VOUCHER = "globo_ultimo_voucher_sessao";
+
+  if (MODO_TESTE) {
+    const banner = document.getElementById("aviso-modo-teste");
+    if (banner) banner.style.display = "block";
+    try {
+      localStorage.removeItem(CHAVE_TRAVA);
+      localStorage.removeItem(CHAVE_BONUS);
+    } catch (e) {}
+  }
+
+  let esc = [], sort = [], pool = [], anim = false, ofertasSorteadas = [], indiceOferta = 0, timerOferta = null;
+  let premioAtualObj = null, codigoVoucher = "", whatsappCliente = "", mensagemFinalTexto = "";
+  const TOTAL_SORTEIOS = 15;
+
+  const dominioIG = ["https:", "", "instagram.com"].join("/");
+  const dominioWpp = ["https:", "", "wa.me"].join("/");
+
+  const listaReserva = [
+    { title: "Robust Suplementos", regiao: "Serra - BH", lat: -19.9386, lon: -43.9228, perfil: "robust_suplementos", whatsapp: "5531997888754", brinde: "Coqueteleira Exclusiva", especial: "Whey Protein 900g" }
+  ];
+
+  function formatarParceiro(p) {
+    const linkMontado = p.perfil ? (dominioIG + "/" + p.perfil.replace("@", "")) : "";
+    const wppLimpo = p.whatsapp ? String(p.whatsapp).replace(/\D/g, "") : "";
+    return { ...p, curto: linkMontado, url: linkMontado, wppLimpo: wppLimpo };
+  }
+
+  let parceirosInstagram = listaReserva.map(formatarParceiro);
+
+  window.google = window.google || {};
+  window.google.visualization = window.google.visualization || {};
+  window.google.visualization.Query = {
+    setResponse: function(dados) {
+      try {
+        const linhas = dados.table.rows;
+        const carregados = [];
+
+        linhas.forEach(function(row) {
+          const c = row.c;
+          if (!c || !c[0] || !c[0].v) return;
+          const status = String(c[0].v).trim().toLowerCase();
+          if (status === "ativo" && c[1] && c[1].v) {
+            const wppVal = (c[6] && c[6].f) ? c[6].f : ((c[6] && c[6].v) ? String(c[6].v) : "");
+            carregados.push(formatarParceiro({
+              title: String(c[1].v).trim(),
+              regiao: (c[2] && c[2].v) ? String(c[2].v).trim() : "Região",
+              lat: (c[3] && c[3].v !== null) ? parseFloat(String(c[3].v).replace(",", ".")) : -19.9320,
+              lon: (c[4] && c[4].v !== null) ? parseFloat(String(c[4].v).replace(",", ".")) : -43.9380,
+              perfil: (c[5] && c[5].v) ? String(c[5].v).trim() : "",
+              whatsapp: wppVal.trim(),
+              brinde: (c[7] && c[7].v) ? String(c[7].v).trim() : "Brinde Exclusivo",
+              especial: (c[8] && c[8].v) ? String(c[8].v).trim() : "Prêmio Especial"
+            }));
+          }
+        });
+
+        if (carregados.length > 0) {
+          parceirosInstagram = carregados;
+          console.log("✅ Sucesso! Parceiros carregados da planilha:", parceirosInstagram.length);
+        }
+      } catch (e) {
+        console.error("Erro ao processar parceiros:", e);
+      }
+    }
+  };
+
+  function carregarParceirosDaPlanilha() {
+    const scriptTag = document.createElement("script");
+    scriptTag.src = URL_GVIZ + "&nocache=" + Date.now();
+    document.head.appendChild(scriptTag);
+  }
+  carregarParceirosDaPlanilha();
+
+  document.getElementById('btn-cadastrar-loja').addEventListener('click', function() {
+    var zapAdmin = '5531987199783';
+    var host = 'api' + '.' + 'whatsapp' + '.' + 'com';
+    var msgLojista = 'Olá! Vi o Globo da Sorte e gostaria de cadastrar minha loja GRÁTIS por 120 dias para atrair novos clientes!';
+    var urlZapLojista = 'https://' + host + '/send/?phone=' + zapAdmin + '&text=' + encodeURIComponent(msgLojista) + '&type=custom_url&app_absent=0';
+    window.open(urlZapLojista, '_blank');
+  });
+
+  function encherPool() { pool = Array.from({length: 50}, (_, i) => i + 1); }
+  encherPool();
+
+  (function montarCartela() {
+    const board = document.getElementById('board');
+    for (let i = 1; i <= 50; i++) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'n'; b.setAttribute('data-v', i);
+      b.textContent = String(i).padStart(2, '0');
+      board.appendChild(b);
+    }
+  })();
+
+  (function encherGlobo() {
+    const globe = document.getElementById('globe');
+    const cores = ['#ff5e57', '#ffdd59', '#0fbcf9', '#05c46b', '#ffa801', '#ef5777', '#ffffff'];
+    for (let i = 1; i <= 35; i++) {
+      const b = document.createElement('div');
+      b.className = 'mini';
+      b.textContent = String(Math.floor(Math.random() * 50) + 1).padStart(2, '0');
+      b.style.background = cores[i % cores.length];
+      b.style.left = (18 + Math.random() * 68) + '%';
+      b.style.top = (45 + Math.random() * 40) + '%';
+      b.style.animationDelay = (Math.random() * 0.7) + 's';
+      globe.appendChild(b);
+    }
+  })();
+
+  function calcularPremio(q) {
+    if (q === 5) return { nivel: 3, titulo: "Prêmio Especial", prefixo: "GLBESP", curto: "Prêmio Especial" };
+    if (q === 3 || q === 4) return { nivel: 2, titulo: "Brinde Exclusivo", prefixo: "GLBBR", curto: "Brinde" };
+    if (q === 1 || q === 2) return { nivel: 1, titulo: "5% de Desconto", prefixo: "GLB05", curto: "5% OFF" };
+    return null;
+  }
+
+  function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
+    const R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat/2)**2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function obterVoucherAtivo() {
+    if (MODO_TESTE) return null;
+    try {
+      const raw = localStorage.getItem(CHAVE_TRAVA);
+      if (!raw) return null;
+      const dados = JSON.parse(raw);
+      if (Date.now() < dados.expiraEm) return dados;
+      localStorage.removeItem(CHAVE_TRAVA);
+    } catch (e) {}
+    return null;
+  }
+
+  function temBonusIndicacao() {
+    try { return localStorage.getItem(CHAVE_BONUS) === "true"; } catch (e) { return false; }
+  }
+
+  function formatarTempoRestante(expiraEm) {
+    const diff = Math.max(0, expiraEm - Date.now());
+    const horas = Math.floor(diff / (1000 * 60 * 60));
+    const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+    const segs = Math.floor((diff % (1000 * 60)) / 1000);
+    return horas + "h " + String(mins).padStart(2, '0') + "m " + String(segs).padStart(2, '0') + "s";
+  }
+
+  setInterval(function() {
+    const ativo = obterVoucherAtivo();
+    atualizarBotaoMeuVoucher();
+    const lockBox = document.getElementById('lock-box');
+    if (ativo && lockBox && lockBox.style.display === 'block') {
+      lockBox.innerHTML = '⏳ Tempo restante da trava: <strong>' + formatarTempoRestante(ativo.expiraEm) + '</strong>';
+    }
+  }, 1000);
+
+  function enviarLeadGoogleSheets(dados) {
+    if (!GOOGLE_SCRIPT_URL || GOOGLE_SCRIPT_URL.includes("COLE_AQUI")) return;
+    fetch(GOOGLE_SCRIPT_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(dados)
+    }).catch(function(err) { console.error("Erro Sheets:", err); });
+  }
+
+  function atualizarBotaoMeuVoucher() {
+    const ativo = obterVoucherAtivo();
+    const btn = document.getElementById('btn-ver-voucher');
+    if (ativo) {
+      btn.style.display = 'inline-block';
+      btn.textContent = '🎟️ Meu Voucher (' + formatarTempoRestante(ativo.expiraEm) + ')';
+    } else {
+      try {
+        const salvoSessao = sessionStorage.getItem(CHAVE_ULTIMO_VOUCHER);
+        if (salvoSessao) {
+          btn.style.display = 'inline-block';
+          btn.textContent = '🎟️ Ver Parceiros do Voucher';
+          return;
+        }
+      } catch (e) {}
+      btn.style.display = 'none';
+    }
+  }
+
+  function restaurarTelaVoucher(dadosVoucher, manterTrava) {
+    document.getElementById('wpp-box').style.display = 'none';
+    document.getElementById('btn-start-pop').style.display = 'none';
+    document.getElementById('regra-minima-box').style.display = 'block';
+
+    const lockBox = document.getElementById('lock-box');
+    if (manterTrava && dadosVoucher.expiraEm > Date.now()) {
+      lockBox.innerHTML = '⏳ Tempo restante da trava: <strong>' + formatarTempoRestante(dadosVoucher.expiraEm) + '</strong>';
+      lockBox.style.display = 'block';
+      document.getElementById('offer-step').textContent = 'Trava de 48h Ativa';
+      document.getElementById('pop-status').textContent = 'Você já tem um voucher ativo!';
+      document.getElementById('pop-desc').textContent = 'Use seu voucher abaixo nos parceiros ou indique um amigo para liberar um novo agora:';
+    } else {
+      lockBox.style.display = 'none';
+      document.getElementById('offer-step').textContent = 'Voucher Gerado (Válido por 48h)';
+      document.getElementById('pop-status').textContent = dadosVoucher.premio;
+      document.getElementById('pop-desc').textContent = 'Apresente o código no Instagram ou WhatsApp do parceiro:';
+    }
+
+    const preview = document.getElementById('voucher-preview');
+    preview.innerHTML = dadosVoucher.htmlLista;
+    preview.style.display = 'block';
+
+    mensagemFinalTexto = dadosVoucher.mensagemFinalTexto;
+    const btnCopy = document.getElementById('btn-copy-wpp');
+    btnCopy.textContent = '📋 Copiar Voucher e Links';
+    btnCopy.style.display = 'block';
+
+    prepararLinkWhatsApp();
+    const btnShare = document.getElementById('btn-share-wpp');
+    btnShare.textContent = '📲 Compartilhar no WhatsApp e Liberar Novo Cupom';
+    btnShare.style.display = 'block';
+
+    document.getElementById('timer-fill').style.width = '100%';
+    document.getElementById('offer-modal').style.display = 'flex';
+  }
+
+  function prepararPremio(qtdAcertos) {
+    premioAtualObj = calcularPremio(qtdAcertos);
+    codigoVoucher = premioAtualObj.prefixo + '-' + Math.floor(1000 + Math.random() * 9000);
+    const qtdMostrar = Math.min(5, parceirosInstagram.length);
+    ofertasSorteadas = [...parceirosInstagram].sort(() => Math.random() - 0.5).slice(0, qtdMostrar);
+    indiceOferta = 0;
+
+    document.getElementById('lock-box').style.display = 'none';
+    document.getElementById('regra-minima-box').style.display = 'block';
+    document.getElementById('offer-step').textContent = 'Voucher: ' + premioAtualObj.curto + ' (Acima de R$ 99)';
+    document.getElementById('pop-status').textContent = 'Você ganhou: ' + premioAtualObj.titulo + '!';
+    document.getElementById('pop-desc').textContent = 'Digite seu WhatsApp com DDD para gerar seu voucher (' + codigoVoucher + ') e ver ' + qtdMostrar + ' parceiros próximos.';
+    document.getElementById('wpp-box').style.display = 'block';
+    document.getElementById('voucher-preview').style.display = 'none';
+    document.getElementById('btn-start-pop').style.display = 'block';
+    document.getElementById('btn-copy-wpp').style.display = 'none';
+    document.getElementById('btn-share-wpp').style.display = 'none';
+    document.getElementById('timer-fill').style.width = '100%';
+    document.getElementById('offer-modal').style.display = 'flex';
+  }
+
+  function exibirModalBloqueado(voucherSalvo, tituloTopo) {
+    clearTimeout(timerOferta);
+    restaurarTelaVoucher(voucherSalvo, true);
+    if (tituloTopo) document.getElementById('pop-status').textContent = tituloTopo;
+  }
+
+  function exibirModalZeroAcertos() {
+    clearTimeout(timerOferta);
+    document.getElementById('regra-minima-box').style.display = 'none';
+    document.getElementById('offer-step').textContent = 'Não foi dessa vez!';
+    document.getElementById('pop-status').textContent = '0 acertos nesta rodada';
+    document.getElementById('pop-desc').textContent = 'Compartilhe o Globo da Sorte com um amigo no WhatsApp para ganhar uma nova chance com direito a cupom!';
+    document.getElementById('lock-box').style.display = 'none';
+    document.getElementById('wpp-box').style.display = 'none';
+    document.getElementById('voucher-preview').style.display = 'none';
+    document.getElementById('btn-start-pop').style.display = 'none';
+    document.getElementById('btn-copy-wpp').style.display = 'none';
+
+    prepararLinkWhatsApp();
+    const btnShare = document.getElementById('btn-share-wpp');
+    btnShare.textContent = '📲 Compartilhar no WhatsApp e Jogar Novamente';
+    btnShare.style.display = 'block';
+
+    document.getElementById('timer-fill').style.width = '100%';
+    document.getElementById('offer-modal').style.display = 'flex';
+  }
+
+  function finalizarComComprovante() {
+    const foiBonus = temBonusIndicacao();
+    const acertosQtd = esc.filter(x => sort.includes(x)).length;
+
+    let texto = 'VOUCHER GLOBO DA SORTE\nCódigo: ' + codigoVoucher + ' (' + premioAtualObj.titulo + ')\nRegra: Válido em compras acima de R$ 99,00 (não cumulativo)\n\nParceiros Participantes:\n';
+    let htmlLista = '<div style="margin-bottom:6px; color:#ffdd59;"><strong>Código: ' + codigoVoucher + '</strong> (' + premioAtualObj.titulo + ')</div><div style="font-size:11px; margin-bottom:4px; color:#808e9b;">Clique no canal do parceiro para resgatar:</div>';
+
+    ofertasSorteadas.forEach(function(loja, idx) {
+      const tagDist = loja.distTexto ? ' (' + loja.distTexto + ')' : ' (' + loja.regiao + ')';
+      let detalheOferta = '5% de desconto';
+      if (premioAtualObj.nivel === 2) detalheOferta = 'Brinde: ' + loja.brinde;
+      if (premioAtualObj.nivel === 3) detalheOferta = 'Prêmio Especial: ' + loja.especial;
+
+      const msgResgate = encodeURIComponent('Olá! Ganhei o voucher ' + codigoVoucher + ' (' + detalheOferta + ' - válido em compras acima de R$ 99,00) no Globo da Sorte!');
+      const linkWppLoja = loja.wppLimpo ? (dominioWpp + '/' + loja.wppLimpo + '?text=' + msgResgate) : '';
+
+      texto += (idx + 1) + '. ' + loja.title + tagDist + ' [' + detalheOferta + ' - compras acima de R$ 99,00]:\n';
+      if (loja.curto) texto += 'IG: ' + loja.curto + '\n';
+      if (linkWppLoja) texto += 'WPP: ' + linkWppLoja + '\n';
+
+      htmlLista += '<div style="margin-bottom:6px; word-break:break-all; border-bottom:1px solid #2f3640; padding-bottom:4px;">' +
+        (idx + 1) + '. <strong>' + loja.title + '</strong><span style="font-size:10px; color:#808e9b;">' + tagDist + '</span>' +
+        '<div style="color:#05c46b; font-size:11px;">🎁 ' + detalheOferta + ' <span style="color:#ffdd59; font-size:10px;">(compras +R$ 99)</span></div>' +
+        (loja.url ? '<a href="' + loja.url + '" target="_blank" rel="noopener noreferrer" style="color:#E1306C; font-size:11px; font-weight:bold; text-decoration:underline; margin-right:10px;">📸 Instagram</a>' : '') +
+        (linkWppLoja ? '<a href="' + linkWppLoja + '" target="_blank" rel="noopener noreferrer" style="color:#25D366; font-size:11px; font-weight:bold; text-decoration:underline;">📲 Resgatar no WhatsApp</a>' : '') +
+        '</div>';
+    });
+
+    mensagemFinalTexto = texto;
+
+    const registroVoucher = {
+      whatsapp: whatsappCliente,
+      bairro: ofertasSorteadas[0] ? ofertasSorteadas[0].regiao : 'Não informado',
+      acertos: acertosQtd,
+      premio: premioAtualObj.titulo + ' (acima de R$ 99)',
+      codigo: codigoVoucher,
+      origem: foiBonus ? 'Indicação WhatsApp' : 'Jogada Normal',
+      expiraEm: Date.now() + TEMPO_TRAVA_MS,
+      htmlLista: htmlLista,
+      mensagemFinalTexto: mensagemFinalTexto
+    };
+
+    try {
+      sessionStorage.setItem(CHAVE_ULTIMO_VOUCHER, JSON.stringify(registroVoucher));
+      if (!MODO_TESTE) {
+        localStorage.setItem(CHAVE_TRAVA, JSON.stringify(registroVoucher));
+      }
+      localStorage.removeItem(CHAVE_BONUS);
+    } catch (e) {}
+
+    enviarLeadGoogleSheets(registroVoucher);
+    atualizarBotaoMeuVoucher();
+    restaurarTelaVoucher(registroVoucher, false);
+  }
+
+  function prepararLinkWhatsApp() {
+    const btnShare = document.getElementById('btn-share-wpp');
+    const urlAtual = window.location.href.startsWith('http')
+      ? window.location.href
+      : 'https://globodasorte.com.br';
+    const textoConvite = 'Acabei de jogar o Globo da Sorte! 🎱 Escolha 5 números grátis e ganhe descontos, brindes ou prêmios nos comércios próximos: ' + urlAtual;
+    const baseWpp = ['https:', '', 'wa.me', '?text='].join('/');
+    btnShare.href = baseWpp + encodeURIComponent(textoConvite);
+  }
+
+  document.getElementById('btn-copy-wpp').addEventListener('click', function() {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(mensagemFinalTexto).then(() => {
+        this.textContent = '✅ Voucher e Links Copiados!';
+      }).catch(() => {
+        prompt('Copie seu voucher abaixo (Ctrl+C):', mensagemFinalTexto);
+      });
+    } else {
+      prompt('Copie seu voucher abaixo (Ctrl+C):', mensagemFinalTexto);
+    }
+  });
+
+  document.getElementById('btn-share-wpp').addEventListener('click', function() {
+    let saiuDaAba = false;
+    const marcarSaida = function() {
+      if (document.visibilityState === 'hidden') saiuDaAba = true;
+    };
+    const confirmarRetorno = function() {
+      if (document.visibilityState === 'visible' && saiuDaAba) {
+        try {
+          localStorage.setItem(CHAVE_BONUS, 'true');
+          sessionStorage.removeItem(CHAVE_ULTIMO_VOUCHER);
+        } catch (e) {}
+        document.removeEventListener('visibilitychange', marcarSaida);
+        document.removeEventListener('visibilitychange', confirmarRetorno);
+        document.getElementById('offer-modal').style.display = 'none';
+        const msg = document.getElementById('msg');
+        msg.style.color = '#05c46b';
+        msg.textContent = '🎉 Bônus liberado! Jogue agora para gerar 1 novo cupom.';
+        if (sort.length > 0) document.getElementById('reset').click();
+      }
+    };
+    document.addEventListener('visibilitychange', marcarSaida);
+    document.addEventListener('visibilitychange', confirmarRetorno);
+  });
+
+  document.getElementById('btn-ver-voucher').addEventListener('click', function() {
+    const ativo = obterVoucherAtivo();
+    if (ativo) {
+      exibirModalBloqueado(ativo, 'Seu Voucher Ativo');
+      return;
+    }
+    try {
+      const salvoSessao = sessionStorage.getItem(CHAVE_ULTIMO_VOUCHER);
+      if (salvoSessao) {
+        restaurarTelaVoucher(JSON.parse(salvoSessao), false);
+      }
+    } catch (e) {}
+  });
+
+  function apresentarParceirosNaTela() {
+    clearTimeout(timerOferta);
+    const totalExibir = ofertasSorteadas.length;
+    if (indiceOferta >= totalExibir) { finalizarComComprovante(); return; }
+    const item = ofertasSorteadas[indiceOferta];
+    const infoLocal = item.distTexto ? item.distTexto : item.regiao;
+    const linkWppCard = item.wppLimpo ? (dominioWpp + '/' + item.wppLimpo) : '';
+    let htmlLinksCard = '';
+    if (item.url) {
+      htmlLinksCard += '<a href="' + item.url + '" target="_blank" rel="noopener noreferrer" style="color:#E1306C; font-size:12px; font-weight:bold; display:inline-block; margin:4px 8px;">📸 Instagram</a>';
+    }
+    if (linkWppCard) {
+      htmlLinksCard += '<a href="' + linkWppCard + '" target="_blank" rel="noopener noreferrer" style="color:#25D366; font-size:12px; font-weight:bold; display:inline-block; margin:4px 8px;">📲 WhatsApp</a>';
+    }
+    document.getElementById('offer-step').textContent = 'Parceiro ' + (indiceOferta + 1) + ' de ' + totalExibir + ' (' + infoLocal + ')';
+    document.getElementById('pop-status').textContent = item.title;
+    document.getElementById('pop-desc').innerHTML = 'Canais oficiais do parceiro:<br>' + htmlLinksCard;
+    const fill = document.getElementById('timer-fill');
+    fill.style.transition = 'none'; fill.style.width = '100%'; fill.offsetHeight;
+    fill.style.transition = 'width 5s linear'; fill.style.width = '0%';
+    timerOferta = setTimeout(() => { indiceOferta++; apresentarParceirosNaTela(); }, 5000);
+  }
+
+  // Máscara automática e validação contra números falsos no WhatsApp
+  const inputUserWpp = document.getElementById('user-wpp');
+  inputUserWpp.addEventListener('input', function(e) {
+    let v = e.target.value.replace(/\D/g, '').slice(0, 11);
+    if (v.length > 6) {
+      v = v.length === 11
+        ? v.replace(/^(\d{2})(\d{5})(\d{4})$/, '($1) $2-$3')
+        : v.replace(/^(\d{2})(\d{4})(\d{0,4})$/, '($1) $2-$3');
+    } else if (v.length > 2) {
+      v = v.replace(/^(\d{2})(\d{0,5})$/, '($1) $2');
+    } else if (v.length > 0) {
+      v = v.replace(/^(\d{0,2})$/, '($1');
+    }
+    e.target.value = v;
+  });
+
+  function validarWhatsAppReal(numLimpo) {
+    if (numLimpo.length < 10 || numLimpo.length > 11) return false;
+    const ddd = parseInt(numLimpo.slice(0, 2), 10);
+    if (ddd < 11 || ddd > 99) return false;
+    const corpo = numLimpo.slice(2);
+    if (numLimpo.length === 11 && corpo[0] !== '9') return false;
+    if (/^(\d)\1+$/.test(corpo) || /^(\d)\1+$/.test(numLimpo)) return false;
+    const falsosConhecidos = ['12345678', '123456789', '912345678', '987654321', '87654321', '012345678'];
+    if (falsosConhecidos.includes(corpo)) return false;
+    return true;
+  }
+
+  document.getElementById('btn-start-pop').addEventListener('click', function() {
+    const rawWpp = inputUserWpp.value.replace(/\D/g, '');
+    if (!validarWhatsAppReal(rawWpp)) {
+      alert('Digite um número de WhatsApp real e válido com DDD (ex: (31) 98888-7777).');
+      inputUserWpp.focus();
+      return;
+    }
+    whatsappCliente = rawWpp;
+    document.getElementById('wpp-box').style.display = 'none';
+    this.style.display = 'none';
+    document.getElementById('pop-status').textContent = 'Buscando parceiros próximos...';
+    document.getElementById('pop-desc').textContent = 'Verificando localização do aparelho para priorizar lojas perto de você...';
+    const qtdMostrar = Math.min(5, parceirosInstagram.length);
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        function(pos) {
+          const uLat = pos.coords.latitude, uLon = pos.coords.longitude;
+          ofertasSorteadas = [...parceirosInstagram].map(p => {
+            const km = calcularDistanciaKm(uLat, uLon, p.lat, p.lon);
+            return { ...p, km, distTexto: km < 1 ? 'a menos de 1 km' : 'a ' + km.toFixed(1) + ' km' };
+          }).sort((a, b) => a.km - b.km).slice(0, qtdMostrar);
+          apresentarParceirosNaTela();
+        },
+        function() { apresentarParceirosNaTela(); },
+        { timeout: 4000 }
+      );
+    } else { apresentarParceirosNaTela(); }
+  });
+
+  document.getElementById('btn-close-offer').addEventListener('click', function() {
+    clearTimeout(timerOferta);
+    document.getElementById('offer-modal').style.display = 'none';
+  });
+
+  document.getElementById('board').addEventListener('click', function(e) {
+    const el = e.target.closest('.n');
+    if (!el || sort.length > 0 || anim) return;
+    const n = parseInt(el.getAttribute('data-v'), 10), i = esc.indexOf(n);
+    if (i > -1) { esc.splice(i, 1); el.classList.remove('sel'); } else if (esc.length < 5) { esc.push(n); el.classList.add('sel'); }
+    document.getElementById('draw').disabled = esc.length !== 5;
+    document.getElementById('msg').textContent = esc.length === 5 ? 'Pronto! Clique em Iniciar Sorteio.' : 'Escolha mais ' + (5 - esc.length) + ' número(s).';
+  });
+
+  function sortearProximoAutomatico() {
+    const msg = document.getElementById('msg'), ball = document.getElementById('ball'), globe = document.getElementById('globe');
+    if (sort.length >= TOTAL_SORTEIOS) {
+      globe.classList.remove('spin'); anim = false;
+      document.getElementById('draw').style.display = 'none';
+      document.getElementById('reset').style.display = 'inline-block';
+
+      const acertos = esc.filter(x => sort.includes(x)).sort((a,b) => a-b).map(x => String(x).padStart(2,'0'));
+      const voucherAtivo = obterVoucherAtivo();
+      const possuiBonus = temBonusIndicacao();
+
+      if (acertos.length > 0) {
+        const premio = calcularPremio(acertos.length);
+        if (voucherAtivo && !possuiBonus) {
+          msg.style.color = '#ffa801';
+          msg.innerHTML = '🎯 Acertou ' + acertos.length + ' (' + acertos.join(', ') + '), mas você já possui um voucher ativo!';
+          setTimeout(() => exibirModalBloqueado(voucherAtivo, 'Você já tem um voucher ativo!'), 1000);
+        } else {
+          msg.style.color = '#05c46b';
+          msg.innerHTML = '🎉 Acertou ' + acertos.length + ' (' + acertos.join(', ') + ') e ganhou <strong>' + premio.titulo + '</strong>!';
+          setTimeout(() => prepararPremio(acertos.length), 1000);
+        }
+      } else {
+        msg.style.color = '#ff5e57';
+        msg.innerHTML = '😢 Nenhum número acertado! Compartilhe para ganhar outra chance.';
+        setTimeout(() => exibirModalZeroAcertos(), 1000);
+      }
+      return;
+    }
+
+    msg.textContent = 'Sorteando bola ' + (sort.length + 1) + ' de ' + TOTAL_SORTEIOS + '...';
+    ball.classList.remove('drop');
+    setTimeout(() => {
+      const num = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      sort.push(num);
+      const fmt = String(num).padStart(2, '0');
+      ball.textContent = fmt; ball.classList.add('drop');
+      const acertou = esc.includes(num);
+      const hb = document.createElement('div');
+      hb.className = 'h-ball' + (acertou ? ' match' : ''); hb.textContent = fmt;
+      document.getElementById('hist').appendChild(hb);
+      if (acertou) {
+        const btnQuadro = document.querySelector('.n[data-v="' + num + '"]');
+        if (btnQuadro) btnQuadro.classList.add('hit');
+      }
+      setTimeout(sortearProximoAutomatico, 700);
+    }, 2300);
+  }
+
+  document.getElementById('draw').addEventListener('click', function() {
+    if (anim || sort.length > 0) return;
+    anim = true; this.disabled = true;
+    document.body.classList.add('drawing'); document.getElementById('globe').classList.add('spin');
+    document.querySelectorAll('.n').forEach(b => b.disabled = true);
+    sortearProximoAutomatico();
+  });
+
+  document.getElementById('reset').addEventListener('click', function() {
+    clearTimeout(timerOferta); esc = []; sort = []; encherPool();
+    document.body.classList.remove('drawing');
+    document.querySelectorAll('.n').forEach(b => { b.disabled = false; b.classList.remove('sel', 'hit'); });
+    const ball = document.getElementById('ball'); ball.classList.remove('drop'); ball.textContent = '--';
+    document.getElementById('hist').innerHTML = '';
+    const btn = document.getElementById('draw'); btn.style.display = 'inline-block'; btn.disabled = true; btn.textContent = 'Iniciar Sorteio';
+    this.style.display = 'none';
+    const msg = document.getElementById('msg'); msg.style.color = '#ffdd59';
+    msg.textContent = temBonusIndicacao() ? '🎉 Bônus ativo! Escolha 5 números para seu novo cupom.' : 'Selecione 5 números para começar.';
+    atualizarBotaoMeuVoucher();
+  });
+
+  window.addEventListener('pageshow', function() {
+    atualizarBotaoMeuVoucher();
+    const ativo = obterVoucherAtivo();
+    if (ativo && !temBonusIndicacao()) {
+      const msg = document.getElementById('msg');
+      msg.style.color = '#ffa801';
+      msg.textContent = 'Você tem um voucher ativo! Jogue por diversão ou indique um amigo.';
+      exibirModalBloqueado(ativo, 'Seu Voucher Ativo');
+      return;
+    }
+    try {
+      const salvoSessao = sessionStorage.getItem(CHAVE_ULTIMO_VOUCHER);
+      if (salvoSessao) {
+        restaurarTelaVoucher(JSON.parse(salvoSessao), false);
+      }
+    } catch (e) {}
+  });
+</script>
+</body>
+</html>
