@@ -140,6 +140,11 @@
   #btn-audio-toggle { position: fixed; top: 8px; right: 10px; background: linear-gradient(180deg, #ff85a1 0%, #ff0a54 100%); border: 2px solid #ffc2d1; border-radius: 50%; width: 34px; height: 34px; font-size: 15px; color: #fff; cursor: pointer; z-index: 999; box-shadow: 0 3px 6px rgba(0,0,0,0.4); }
 </style>
 <style>.globe.spin .rotor { animation-duration: 5.5s !important; }</style>
+<style>
+  body.drawing .globe { width: 152px !important; height: 152px !important; }
+  body.drawing .mini { width: 17px !important; height: 17px !important; font-size: 8px !important; }
+</style>
+
 </head>
 <body oncontextmenu="return false;" ondragstart="return false;">
 <div id="aviso-modo-teste" class="banner-teste" style="display:none;">⚠️ Sistema está em modo true, lembrar de colocar em modo false.</div>
@@ -209,7 +214,7 @@
   btnAudio.title = 'Ativar/Desativar Som';
   document.body.appendChild(btnAudio);
 
-  /* 1. ÁUDIO: MÚSICA DE FUNDO + SOM BOLINHA + SOM DE DERROTA (0 ACERTOS) */
+  /* 1. ÁUDIO: MÚSICA DE FUNDO + SOM BOLINHA + SOM DE DERROTA */
   var audioCtx = null;
   var audioMuted = false;
   var bgmStarted = false;
@@ -314,7 +319,6 @@
     } catch (e) {}
   }
 
-  // Musiquinha curta de "perdeu" (4 notas descendentes) quando o jogador faz 0 acertos
   function playLoseSound() {
     if (audioMuted) return;
     initAudio();
@@ -322,19 +326,17 @@
     try {
       var now = audioCtx.currentTime;
       var sadNotes = [
-        { freq: 392.00, time: 0.00, dur: 0.24 }, // Sol
-        { freq: 369.99, time: 0.26, dur: 0.24 }, // Fá#
-        { freq: 349.23, time: 0.52, dur: 0.24 }, // Fá
-        { freq: 329.63, time: 0.78, dur: 0.65 }  // Mi (nota final prolongada)
+        { freq: 392.00, time: 0.00, dur: 0.24 },
+        { freq: 369.99, time: 0.26, dur: 0.24 },
+        { freq: 349.23, time: 0.52, dur: 0.24 },
+        { freq: 329.63, time: 0.78, dur: 0.65 }
       ];
       sadNotes.forEach(function(n) {
         var osc = audioCtx.createOscillator();
         var gain = audioCtx.createGain();
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(n.freq, now + n.time);
-        if (n.dur > 0.5) {
-          osc.frequency.linearRampToValueAtTime(n.freq - 12, now + n.time + n.dur);
-        }
+        if (n.dur > 0.5) osc.frequency.linearRampToValueAtTime(n.freq - 12, now + n.time + n.dur);
         gain.gain.setValueAtTime(0.001, now + n.time);
         gain.gain.linearRampToValueAtTime(0.16, now + n.time + 0.03);
         gain.gain.exponentialRampToValueAtTime(0.0008, now + n.time + n.dur);
@@ -350,10 +352,7 @@
   window.addEventListener('beforeunload', function() { bgmPausedByEnd = true; });
 
   document.addEventListener('pointerdown', function() {
-    if (!isDrawFinished()) {
-      bgmPausedByEnd = false;
-      initAudio();
-    }
+    if (!isDrawFinished()) { bgmPausedByEnd = false; initAudio(); }
   });
 
   btnAudio.addEventListener('click', function(e) {
@@ -362,7 +361,7 @@
     audioMuted = !audioMuted;
     btnAudio.textContent = audioMuted ? '🔇' : '🔊';
   });
-  /* 2. FÍSICA ESTILO MEGA-SENA (GIRO MAIS SUAVE E IMÓVEL QUANDO PARADO) */
+  /* 2. FÍSICA ESTILO MEGA-SENA (CALIBRADA PARA PC E CELULAR) */
   var globeEl = document.getElementById('globe');
   var ballEl = document.getElementById('ball');
   var histEl = document.getElementById('hist');
@@ -477,9 +476,7 @@
       if (!endSoundPlayed) {
         endSoundPlayed = true;
         var hitsCount = document.querySelectorAll('.h-ball.match, .n.hit').length;
-        if (hitsCount === 0) {
-          setTimeout(playLoseSound, 350);
-        }
+        if (hitsCount === 0) setTimeout(playLoseSound, 350);
       }
     }
 
@@ -500,41 +497,34 @@
       var rBall = (activeBalls[0].el.offsetWidth || 16) / 2;
       var maxDist = R - rBall - 3;
 
-      if (prevR > 0 && prevR !== R) {
-        var ratio = R / prevR;
-        for (var s = 0; s < activeBalls.length; s++) {
-          activeBalls[s].x *= ratio;
-          activeBalls[s].y *= ratio;
+      if (prevR !== R) {
+        if (!isSpinning && !isDrawFinished()) {
+          arrangeRestingPyramid(activeBalls, R, rBall);
+        } else if (prevR > 0) {
+          var ratio = R / prevR;
+          for (var s = 0; s < activeBalls.length; s++) {
+            activeBalls[s].x *= ratio;
+            activeBalls[s].y *= ratio;
+          }
         }
+        prevR = R;
       }
-      prevR = R;
 
-            if (!isSpinning) {
-        // Se o sorteio já terminou, trava todas as bolinhas imediatamente (zero tremor)
+      if (!isSpinning) {
         if (isDrawFinished()) {
           for (var i = 0; i < activeBalls.length; i++) {
-            activeBalls[i].vx = 0;
-            activeBalls[i].vy = 0;
-            activeBalls[i].settled = true;
+            activeBalls[i].vx = 0; activeBalls[i].vy = 0; activeBalls[i].settled = true;
           }
           requestAnimationFrame(updatePhysics);
           return;
         }
-
-        var allSettled = activeBalls.every(function(b) { return b.settled; });
-        if (!allSettled) {
-          for (var i = 0; i < activeBalls.length; i++) {
-            activeBalls[i].vx = 0;
-            activeBalls[i].vy = 0;
-            activeBalls[i].settled = true;
-          }
-        }
+        arrangeRestingPyramid(activeBalls, R, rBall);
         requestAnimationFrame(updatePhysics);
         return;
       }
 
-      /* Velocidade do giro reduzida para movimento mais suave e cadenciado */
-      rotorAngle -= 0.032;
+      var scale = R / 112;
+      rotorAngle -= 0.018;
       var orificeX = R, orificeY = R * 2 - rBall - 3;
       var candidate = activeBalls[0];
       for (var k = 1; k < activeBalls.length; k++) {
@@ -547,7 +537,7 @@
         b.el.style.animation = 'none';
         b.el.style.transform = 'none';
         b.el.style.zIndex = (b === candidate) ? '5' : '2';
-        b.vy += 0.34;
+        b.vy += 0.22 * scale;
 
         var dx = b.x - R, dy = b.y - R, distFromCenter = Math.hypot(dx, dy);
         if (distFromCenter > R * 0.28) {
@@ -555,15 +545,17 @@
           var relAngle = ((ballAngle - rotorAngle) % (Math.PI / 2) + (Math.PI / 2)) % (Math.PI / 2);
           if (relAngle < 0.45 && dy > -R * 0.45) {
             var tx = dy / (distFromCenter || 1), ty = -dx / (distFromCenter || 1);
-            b.vx += tx * 0.78; b.vy += ty * 0.78 - 0.25;
+            b.vx += tx * 0.42 * scale;
+            b.vy += (ty * 0.42 - 0.14) * scale;
           }
         }
-        if (dy < -R * 0.52) { b.vx += (R - b.x) * 0.025; b.vy += 0.28; }
-        if (b === candidate) { b.vx += (orificeX - b.x) * 0.06; b.vy += (orificeY - b.y) * 0.06; }
+        if (dy < -R * 0.52) { b.vx += (R - b.x) * 0.018; b.vy += 0.18 * scale; }
+        if (b === candidate) { b.vx += (orificeX - b.x) * 0.045; b.vy += (orificeY - b.y) * 0.045; }
 
         b.vx *= 0.96; b.vy *= 0.96;
         var speed = Math.hypot(b.vx, b.vy);
-        if (speed > 4.2) { b.vx = (b.vx / speed) * 4.2; b.vy = (b.vy / speed) * 4.2; }
+        var maxSpeed = 2.4 * scale;
+        if (speed > maxSpeed) { b.vx = (b.vx / speed) * maxSpeed; b.vy = (b.vy / speed) * maxSpeed; }
         b.x += b.vx; b.y += b.vy;
       }
 
