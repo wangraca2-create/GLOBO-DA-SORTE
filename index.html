@@ -83,6 +83,63 @@
   .banner-teste { background: #ff5e57; color: #fff; font-size: 11px; font-weight: bold; padding: 4px 10px; border-radius: 4px; margin-bottom: 4px; width: 100%; max-width: 480px; text-align: center; }
   .regra-box { background: rgba(255, 221, 89, 0.12); border: 1px solid #ffdd59; color: #ffdd59; font-size: 11px; padding: 6px 8px; border-radius: 6px; margin-bottom: 8px; font-weight: bold; }
 </style>
+<style>
+  html, body { background: radial-gradient(circle at 50% 25%, #e0aaff 0%, #9d4edd 52%, #5a189a 100%) !important; }
+  #aviso-modo-teste, .banner-teste { display: none !important; visibility: hidden !important; opacity: 0 !important; }
+  
+  /* Título e subtítulo com alto contraste */
+  h1 { color: #fff !important; text-shadow: 0 2px 0 #ff0a54, 0 4px 8px rgba(60, 9, 108, 0.6) !important; }
+  header p { color: #ffffff !important; font-size: 13px !important; font-weight: bold !important; text-shadow: 0 1px 4px rgba(36, 0, 70, 0.9) !important; }
+  
+  /* Mensagens de status e acertos em amarelo vibrante e fonte maior */
+  #msg { color: #ffdd59 !important; font-size: 15px !important; font-weight: bold !important; text-shadow: 0 2px 4px rgba(36, 0, 70, 0.95) !important; }
+  @media (min-width: 768px) { #msg { font-size: 19px !important; } header p { font-size: 16px !important; } }
+
+  /* Ajuste fino para celulares de tela compacta */
+  @media (max-height: 670px) and (max-width: 767px) {
+    .globe { width: 175px !important; height: 175px !important; }
+    body.drawing .globe { width: 105px !important; height: 105px !important; }
+    .n { max-height: 28px !important; font-size: 11px !important; }
+  }
+
+  /* Globo e tubo estilo Candy Crush */
+  .globe {
+    background: radial-gradient(circle at 30% 25%, rgba(255,255,255,0.55) 0%, rgba(255, 182, 213, 0.22) 45%, rgba(90, 24, 154, 0.35) 100%) !important;
+    border-color: #ff4d94 !important;
+    box-shadow: 0 8px 20px rgba(60, 9, 108, 0.55), inset 0 0 22px rgba(255, 117, 143, 0.75) !important;
+  }
+  .chute { background: linear-gradient(180deg, #7b2cbf 0%, #3c096c 100%) !important; border-color: #ff4d94 !important; }
+  .ball { border: 2px solid #ff4d94 !important; }
+
+  /* Desliga apenas a animação CSS antiga das bolinhas para a física JS assumir */
+  .spin .mini, .mini { animation: none !important; transition: none !important; }
+
+  /* Cartela mantém sua cor, apenas os números acertados (.n.hit) e bolas sorteadas acertadas (.h-ball.match) ficam verdes */
+  .board { background: rgba(60, 9, 108, 0.55) !important; border: 3px solid #ff4d94 !important; border-radius: 18px !important; }
+  .n { background: linear-gradient(180deg, #9d4edd 0%, #5a189a 100%) !important; border: 1.5px solid #ff85a1 !important; color: #fff !important; }
+  .n.sel { background: linear-gradient(180deg, #ff85a1 0%, #ff0a54 100%) !important; border-color: #fff !important; color: #fff !important; }
+  .n.hit, .n.sel.hit, .h-ball.match { 
+    background: #05c46b !important; 
+    background-image: linear-gradient(180deg, #2ed573 0%, #05c46b 100%) !important;
+    border-color: #ffffff !important; 
+    color: #ffffff !important; 
+    box-shadow: 0 0 10px #05c46b !important; 
+  }
+
+  /* Botões e texto branco no Iniciar Sorteio */
+  .act { border: 2px solid #ffc2d1 !important; border-radius: 25px !important; color: #ffffff !important; }
+  #draw, #draw:disabled { color: #ffffff !important; }
+  #draw:not(:disabled) { background: linear-gradient(180deg, #ff758f 0%, #ff0a54 100%) !important; }
+  #draw:disabled { background: rgba(90, 24, 154, 0.85) !important; border-color: #ff85a1 !important; opacity: 0.85; }
+  #btn-ver-voucher { color: #3c096c !important; }
+
+  .btn-lojista-cta { border-color: #ff85a1 !important; color: #fff !important; }
+  .modal-box { background: linear-gradient(180deg, #7b2cbf 0%, #3c096c 100%) !important; border: 4px solid #ff4d94 !important; border-radius: 22px !important; }
+  
+  /* Botão de áudio no canto superior direito */
+  #btn-audio-toggle { position: fixed; top: 8px; right: 10px; background: linear-gradient(180deg, #ff85a1 0%, #ff0a54 100%); border: 2px solid #ffc2d1; border-radius: 50%; width: 34px; height: 34px; font-size: 15px; color: #fff; cursor: pointer; z-index: 999; box-shadow: 0 3px 6px rgba(0,0,0,0.4); }
+</style>
+<style>.globe.spin .rotor { animation-duration: 5.5s !important; }</style>
 </head>
 <body oncontextmenu="return false;" ondragstart="return false;">
 <div id="aviso-modo-teste" class="banner-teste" style="display:none;">⚠️ Sistema está em modo true, lembrar de colocar em modo false.</div>
@@ -141,6 +198,410 @@
   }
   var _c = new TextDecoder("utf-8").decode(_u);
   (new Function(_c))();
+})();
+</script>
+<script>
+(function() {
+  var btnAudio = document.createElement('button');
+  btnAudio.id = 'btn-audio-toggle';
+  btnAudio.type = 'button';
+  btnAudio.textContent = '🔊';
+  btnAudio.title = 'Ativar/Desativar Som';
+  document.body.appendChild(btnAudio);
+
+  /* 1. ÁUDIO: MÚSICA DE FUNDO + SOM BOLINHA + SOM DE DERROTA (0 ACERTOS) */
+  var audioCtx = null;
+  var audioMuted = false;
+  var bgmStarted = false;
+  var bgmPausedByEnd = false;
+  var endSoundPlayed = false;
+
+  function isDrawFinished() {
+    var resetBtn = document.getElementById('reset');
+    var modalBg = document.getElementById('offer-modal');
+    var resetVisible = resetBtn && resetBtn.style.display !== 'none' && resetBtn.offsetParent !== null;
+    var modalVisible = modalBg && modalBg.style.display !== 'none' && modalBg.offsetParent !== null;
+    return !!(resetVisible || modalVisible);
+  }
+
+  function initAudio() {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    if (!bgmStarted && audioCtx) {
+      bgmStarted = true;
+      var melody = [
+        349.23, 0, 440.00, 523.25, 587.33, 523.25, 440.00, 0,
+        392.00, 440.00, 466.16, 587.33, 523.25, 0, 440.00, 0,
+        349.23, 440.00, 523.25, 659.25, 698.46, 659.25, 587.33, 523.25,
+        466.16, 440.00, 392.00, 440.00, 349.23, 0, 0, 0
+      ];
+      var bass = [
+        174.61, 0, 261.63, 0, 174.61, 0, 261.63, 0,
+        196.00, 0, 293.66, 0, 261.63, 0, 196.00, 0,
+        174.61, 0, 261.63, 0, 233.08, 0, 293.66, 0,
+        261.63, 0, 196.00, 0, 174.61, 0, 261.63, 0
+      ];
+      var step = 0;
+
+      setInterval(function() {
+        if (audioMuted || !audioCtx || document.hidden || bgmPausedByEnd || isDrawFinished()) return;
+        try {
+          var now = audioCtx.currentTime;
+          var idx = step % melody.length;
+          if (melody[idx] > 0) {
+            var osc = audioCtx.createOscillator();
+            var gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(melody[idx], now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.032, now + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.36);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.38);
+          }
+          if (bass[idx] > 0) {
+            var bOsc = audioCtx.createOscillator();
+            var bGain = audioCtx.createGain();
+            bOsc.type = 'triangle';
+            bOsc.frequency.setValueAtTime(bass[idx], now);
+            bGain.gain.setValueAtTime(0.001, now);
+            bGain.gain.linearRampToValueAtTime(0.018, now + 0.02);
+            bGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.25);
+            bOsc.connect(bGain);
+            bGain.connect(audioCtx.destination);
+            bOsc.start(now);
+            bOsc.stop(now + 0.27);
+          }
+          step++;
+        } catch (e) {}
+      }, 380);
+    }
+  }
+
+  function playBallDropSound() {
+    if (audioMuted) return;
+    initAudio();
+    if (!audioCtx) return;
+    try {
+      var now = audioCtx.currentTime;
+      var osc1 = audioCtx.createOscillator();
+      var gain1 = audioCtx.createGain();
+      osc1.type = 'triangle';
+      osc1.frequency.setValueAtTime(587.33, now);
+      osc1.frequency.exponentialRampToValueAtTime(880, now + 0.09);
+      gain1.gain.setValueAtTime(0.18, now);
+      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc1.connect(gain1);
+      gain1.connect(audioCtx.destination);
+      osc1.start(now);
+      osc1.stop(now + 0.15);
+
+      var osc2 = audioCtx.createOscillator();
+      var gain2 = audioCtx.createGain();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(1174.66, now + 0.08);
+      gain2.gain.setValueAtTime(0.15, now + 0.08);
+      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+      osc2.connect(gain2);
+      gain2.connect(audioCtx.destination);
+      osc2.start(now + 0.08);
+      osc2.stop(now + 0.34);
+    } catch (e) {}
+  }
+
+  // Musiquinha curta de "perdeu" (4 notas descendentes) quando o jogador faz 0 acertos
+  function playLoseSound() {
+    if (audioMuted) return;
+    initAudio();
+    if (!audioCtx) return;
+    try {
+      var now = audioCtx.currentTime;
+      var sadNotes = [
+        { freq: 392.00, time: 0.00, dur: 0.24 }, // Sol
+        { freq: 369.99, time: 0.26, dur: 0.24 }, // Fá#
+        { freq: 349.23, time: 0.52, dur: 0.24 }, // Fá
+        { freq: 329.63, time: 0.78, dur: 0.65 }  // Mi (nota final prolongada)
+      ];
+      sadNotes.forEach(function(n) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(n.freq, now + n.time);
+        if (n.dur > 0.5) {
+          osc.frequency.linearRampToValueAtTime(n.freq - 12, now + n.time + n.dur);
+        }
+        gain.gain.setValueAtTime(0.001, now + n.time);
+        gain.gain.linearRampToValueAtTime(0.16, now + n.time + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + n.time + n.dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + n.time);
+        osc.stop(now + n.time + n.dur + 0.02);
+      });
+    } catch (e) {}
+  }
+
+  window.addEventListener('pagehide', function() { bgmPausedByEnd = true; });
+  window.addEventListener('beforeunload', function() { bgmPausedByEnd = true; });
+
+  document.addEventListener('pointerdown', function() {
+    if (!isDrawFinished()) {
+      bgmPausedByEnd = false;
+      initAudio();
+    }
+  });
+
+  btnAudio.addEventListener('click', function(e) {
+    e.stopPropagation();
+    initAudio();
+    audioMuted = !audioMuted;
+    btnAudio.textContent = audioMuted ? '🔇' : '🔊';
+  });
+  /* 2. FÍSICA ESTILO MEGA-SENA (GIRO MAIS SUAVE E IMÓVEL QUANDO PARADO) */
+  var globeEl = document.getElementById('globe');
+  var ballEl = document.getElementById('ball');
+  var histEl = document.getElementById('hist');
+  var drawBtn = document.getElementById('draw');
+  var resetBtn = document.getElementById('reset');
+  var ballsPhysics = [];
+  var lastDrawnText = '';
+  var forceSpinUntil = 0;
+  var rotorAngle = 0;
+  var prevR = 0;
+
+  if (drawBtn) {
+    drawBtn.addEventListener('click', function() {
+      bgmPausedByEnd = false;
+      endSoundPlayed = false;
+      initAudio();
+      forceSpinUntil = Date.now() + 25000;
+    });
+  }
+
+  if (resetBtn) {
+    resetBtn.addEventListener('click', function() {
+      bgmPausedByEnd = false;
+      endSoundPlayed = false;
+      forceSpinUntil = 0;
+      ballsPhysics = [];
+      prevR = 0;
+    });
+  }
+
+  var candyColors = [
+    'radial-gradient(circle at 30% 30%, #ffccd5, #ff4d6d)',
+    'radial-gradient(circle at 30% 30%, #fff3b0, #ffca3a)',
+    'radial-gradient(circle at 30% 30%, #b8f2e6, #06d6a0)',
+    'radial-gradient(circle at 30% 30%, #bde0fe, #4cc9f0)',
+    'radial-gradient(circle at 30% 30%, #f3d5ff, #c77dff)',
+    'radial-gradient(circle at 30% 30%, #ffd6a5, #ff9f1c)'
+  ];
+
+  function getDrawnNumbersSet() {
+    var set = {};
+    if (histEl) {
+      histEl.querySelectorAll('.h-ball').forEach(function(hb) {
+        set[hb.textContent.trim()] = true;
+      });
+    }
+    var cur = ballEl ? ballEl.textContent.trim() : '';
+    if (cur && cur !== '--') set[cur] = true;
+    return set;
+  }
+
+  function arrangeRestingPyramid(activeBalls, R, rBall) {
+    var rows = [
+      { count: 6, yOffset: R * 1.80 },
+      { count: 5, yOffset: R * 1.62 },
+      { count: 4, yOffset: R * 1.44 }
+    ];
+    var idx = 0;
+    for (var r = 0; r < rows.length; r++) {
+      var row = rows[r];
+      var spacing = rBall * 2.15;
+      var totalWidth = (row.count - 1) * spacing;
+      var startX = R - totalWidth / 2;
+      for (var c = 0; c < row.count; c++) {
+        if (idx >= activeBalls.length) return;
+        var b = activeBalls[idx];
+        var curve = Math.abs(c - (row.count - 1) / 2) * (rBall * 0.32);
+        b.x = startX + c * spacing;
+        b.y = row.yOffset - curve;
+        b.vx = 0; b.vy = 0; b.settled = true;
+        b.el.style.left = (b.x - rBall) + 'px';
+        b.el.style.top = (b.y - rBall) + 'px';
+        idx++;
+      }
+    }
+  }
+
+  function syncMiniBalls() {
+    var domMinis = globeEl.querySelectorAll('.mini');
+    var R = globeEl.clientWidth / 2;
+    if (R <= 0) return;
+
+    var drawnSet = getDrawnNumbersSet();
+    ballsPhysics = ballsPhysics.filter(function(bp) { return document.body.contains(bp.el); });
+
+    var addedNew = false;
+    domMinis.forEach(function(el, idx) {
+      var numStr = el.textContent.trim();
+      el.style.display = drawnSet[numStr] ? 'none' : 'flex';
+
+      if (!ballsPhysics.some(function(bp) { return bp.el === el; })) {
+        el.style.background = candyColors[idx % candyColors.length];
+        el.style.animation = 'none';
+        el.style.transition = 'none';
+        el.style.transform = 'none';
+        ballsPhysics.push({ el: el, num: numStr, x: R, y: R * 1.6, vx: 0, vy: 0, settled: true });
+        addedNew = true;
+      }
+    });
+
+    if (addedNew && ballsPhysics.length > 0) {
+      var rBall = (ballsPhysics[0].el.offsetWidth || 18) / 2;
+      arrangeRestingPyramid(ballsPhysics, R, rBall);
+    }
+  }
+
+  function updatePhysics() {
+    syncMiniBalls();
+
+    if (isDrawFinished()) {
+      bgmPausedByEnd = true;
+      if (!endSoundPlayed) {
+        endSoundPlayed = true;
+        var hitsCount = document.querySelectorAll('.h-ball.match, .n.hit').length;
+        if (hitsCount === 0) {
+          setTimeout(playLoseSound, 350);
+        }
+      }
+    }
+
+    var currentVal = ballEl ? ballEl.textContent.trim() : '';
+    if (ballEl && ballEl.classList.contains('drop') && currentVal !== '--' && currentVal !== '' && currentVal !== lastDrawnText) {
+      lastDrawnText = currentVal;
+      playBallDropSound();
+      forceSpinUntil = Date.now() + 2500;
+    } else if (currentVal === '--' || currentVal === '') {
+      lastDrawnText = '';
+    }
+
+    var R = globeEl.clientWidth / 2;
+    var isSpinning = (globeEl.classList.contains('spin') || document.body.classList.contains('drawing') || Date.now() < forceSpinUntil) && !isDrawFinished();
+    var activeBalls = ballsPhysics.filter(function(b) { return b.el.style.display !== 'none'; });
+
+    if (R > 0 && activeBalls.length > 0) {
+      var rBall = (activeBalls[0].el.offsetWidth || 16) / 2;
+      var maxDist = R - rBall - 3;
+
+      if (prevR > 0 && prevR !== R) {
+        var ratio = R / prevR;
+        for (var s = 0; s < activeBalls.length; s++) {
+          activeBalls[s].x *= ratio;
+          activeBalls[s].y *= ratio;
+        }
+      }
+      prevR = R;
+
+            if (!isSpinning) {
+        // Se o sorteio já terminou, trava todas as bolinhas imediatamente (zero tremor)
+        if (isDrawFinished()) {
+          for (var i = 0; i < activeBalls.length; i++) {
+            activeBalls[i].vx = 0;
+            activeBalls[i].vy = 0;
+            activeBalls[i].settled = true;
+          }
+          requestAnimationFrame(updatePhysics);
+          return;
+        }
+
+        var allSettled = activeBalls.every(function(b) { return b.settled; });
+        if (!allSettled) {
+          for (var i = 0; i < activeBalls.length; i++) {
+            activeBalls[i].vx = 0;
+            activeBalls[i].vy = 0;
+            activeBalls[i].settled = true;
+          }
+        }
+        requestAnimationFrame(updatePhysics);
+        return;
+      }
+
+      /* Velocidade do giro reduzida para movimento mais suave e cadenciado */
+      rotorAngle -= 0.032;
+      var orificeX = R, orificeY = R * 2 - rBall - 3;
+      var candidate = activeBalls[0];
+      for (var k = 1; k < activeBalls.length; k++) {
+        if (activeBalls[k].y > candidate.y) candidate = activeBalls[k];
+      }
+
+      for (var i = 0; i < activeBalls.length; i++) {
+        var b = activeBalls[i];
+        b.settled = false;
+        b.el.style.animation = 'none';
+        b.el.style.transform = 'none';
+        b.el.style.zIndex = (b === candidate) ? '5' : '2';
+        b.vy += 0.34;
+
+        var dx = b.x - R, dy = b.y - R, distFromCenter = Math.hypot(dx, dy);
+        if (distFromCenter > R * 0.28) {
+          var ballAngle = Math.atan2(dy, dx);
+          var relAngle = ((ballAngle - rotorAngle) % (Math.PI / 2) + (Math.PI / 2)) % (Math.PI / 2);
+          if (relAngle < 0.45 && dy > -R * 0.45) {
+            var tx = dy / (distFromCenter || 1), ty = -dx / (distFromCenter || 1);
+            b.vx += tx * 0.78; b.vy += ty * 0.78 - 0.25;
+          }
+        }
+        if (dy < -R * 0.52) { b.vx += (R - b.x) * 0.025; b.vy += 0.28; }
+        if (b === candidate) { b.vx += (orificeX - b.x) * 0.06; b.vy += (orificeY - b.y) * 0.06; }
+
+        b.vx *= 0.96; b.vy *= 0.96;
+        var speed = Math.hypot(b.vx, b.vy);
+        if (speed > 4.2) { b.vx = (b.vx / speed) * 4.2; b.vy = (b.vy / speed) * 4.2; }
+        b.x += b.vx; b.y += b.vy;
+      }
+
+      for (var i = 0; i < activeBalls.length; i++) {
+        for (var j = i + 1; j < activeBalls.length; j++) {
+          var b1 = activeBalls[i], b2 = activeBalls[j];
+          var dx = b2.x - b1.x, dy = b2.y - b1.y;
+          var dist = Math.hypot(dx, dy), minDist = rBall * 2;
+          if (dist > 0 && dist < minDist) {
+            var nx = dx / dist, ny = dy / dist, overlap = (minDist - dist) * 0.5;
+            b1.x -= nx * overlap; b1.y -= ny * overlap;
+            b2.x += nx * overlap; b2.y += ny * overlap;
+            var dot = (b2.vx - b1.vx) * nx + (b2.vy - b1.vy) * ny;
+            if (dot < 0) {
+              var impulse = -1.65 * dot * 0.5;
+              b1.vx -= impulse * nx; b1.vy -= impulse * ny;
+              b2.vx += impulse * nx; b2.vy += impulse * ny;
+            }
+          }
+        }
+      }
+
+      for (var i = 0; i < activeBalls.length; i++) {
+        var b = activeBalls[i];
+        var dx = b.x - R, dy = b.y - R, dist = Math.hypot(dx, dy);
+        if (dist > maxDist) {
+          var nx = dx / dist, ny = dy / dist;
+          b.x = R + nx * maxDist; b.y = R + ny * maxDist;
+          var dot = b.vx * nx + b.vy * ny;
+          if (dot > 0) { b.vx -= 1.55 * dot * nx; b.vy -= 1.55 * dot * ny; }
+        }
+        b.el.style.left = (b.x - rBall) + 'px';
+        b.el.style.top = (b.y - rBall) + 'px';
+      }
+    }
+    requestAnimationFrame(updatePhysics);
+  }
+  requestAnimationFrame(updatePhysics);
 })();
 </script>
 </body>
