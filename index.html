@@ -361,7 +361,7 @@
     audioMuted = !audioMuted;
     btnAudio.textContent = audioMuted ? '🔇' : '🔊';
   });
-  /* 2. FÍSICA ESTILO MEGA-SENA (CALIBRADA PARA PC E CELULAR) */
+    /* 2. FÍSICA COM 50 BOLINHAS ÚNICAS (01 A 50) QUE SOMEM AO SEREM SORTEADAS */
   var globeEl = document.getElementById('globe');
   var ballEl = document.getElementById('ball');
   var histEl = document.getElementById('hist');
@@ -372,6 +372,7 @@
   var forceSpinUntil = 0;
   var rotorAngle = 0;
   var prevR = 0;
+  var custom50Created = false;
 
   if (drawBtn) {
     drawBtn.addEventListener('click', function() {
@@ -387,8 +388,11 @@
       bgmPausedByEnd = false;
       endSoundPlayed = false;
       forceSpinUntil = 0;
-      ballsPhysics = [];
       prevR = 0;
+      ballsPhysics.forEach(function(b) {
+        b.el.style.display = 'flex';
+        b.settled = false;
+      });
     });
   }
 
@@ -405,66 +409,80 @@
     var set = {};
     if (histEl) {
       histEl.querySelectorAll('.h-ball').forEach(function(hb) {
-        set[hb.textContent.trim()] = true;
+        var n = parseInt(hb.textContent.trim(), 10);
+        if (!isNaN(n)) set[n] = true;
       });
     }
-    var cur = ballEl ? ballEl.textContent.trim() : '';
-    if (cur && cur !== '--') set[cur] = true;
+    var cur = ballEl ? parseInt(ballEl.textContent.trim(), 10) : NaN;
+    if (!isNaN(cur)) set[cur] = true;
     return set;
   }
 
   function arrangeRestingPyramid(activeBalls, R, rBall) {
-    var rows = [
-      { count: 6, yOffset: R * 1.80 },
-      { count: 5, yOffset: R * 1.62 },
-      { count: 4, yOffset: R * 1.44 }
-    ];
+    // Organiza até 50 bolinhas em camadas curvas bem acomodadas na base do globo
+    var perRow = Math.max(6, Math.floor((R * 1.55) / (rBall * 2.05)));
+    var spacing = rBall * 2.02;
     var idx = 0;
-    for (var r = 0; r < rows.length; r++) {
-      var row = rows[r];
-      var spacing = rBall * 2.15;
-      var totalWidth = (row.count - 1) * spacing;
+    var rowNum = 0;
+
+    while (idx < activeBalls.length) {
+      var countInRow = Math.min(perRow - Math.floor(rowNum * 0.4), activeBalls.length - idx);
+      if (countInRow < 3) countInRow = activeBalls.length - idx;
+      var totalWidth = (countInRow - 1) * spacing;
       var startX = R - totalWidth / 2;
-      for (var c = 0; c < row.count; c++) {
-        if (idx >= activeBalls.length) return;
+      var baseY = R * 1.84 - (rowNum * rBall * 1.75);
+
+      for (var c = 0; c < countInRow; c++) {
+        if (idx >= activeBalls.length) break;
         var b = activeBalls[idx];
-        var curve = Math.abs(c - (row.count - 1) / 2) * (rBall * 0.32);
+        var curve = Math.abs(c - (countInRow - 1) / 2) * (rBall * 0.22);
         b.x = startX + c * spacing;
-        b.y = row.yOffset - curve;
+        b.y = baseY - curve;
         b.vx = 0; b.vy = 0; b.settled = true;
         b.el.style.left = (b.x - rBall) + 'px';
         b.el.style.top = (b.y - rBall) + 'px';
         idx++;
       }
+      rowNum++;
     }
   }
 
   function syncMiniBalls() {
-    var domMinis = globeEl.querySelectorAll('.mini');
     var R = globeEl.clientWidth / 2;
     if (R <= 0) return;
 
-    var drawnSet = getDrawnNumbersSet();
-    ballsPhysics = ballsPhysics.filter(function(bp) { return document.body.contains(bp.el); });
+    // Esconde as 15 bolinhas originais repetidas e cria as 50 únicas (01 a 50)
+    globeEl.querySelectorAll('.mini:not(.ball-50)').forEach(function(oldEl) {
+      oldEl.style.display = 'none';
+    });
 
-    var addedNew = false;
-    domMinis.forEach(function(el, idx) {
-      var numStr = el.textContent.trim();
-      el.style.display = drawnSet[numStr] ? 'none' : 'flex';
-
-      if (!ballsPhysics.some(function(bp) { return bp.el === el; })) {
-        el.style.background = candyColors[idx % candyColors.length];
+    if (!custom50Created) {
+      custom50Created = true;
+      for (var n = 1; n <= 50; n++) {
+        var numStr = n < 10 ? '0' + n : '' + n;
+        var el = document.createElement('div');
+        el.className = 'mini ball-50';
+        el.textContent = numStr;
+        el.style.background = candyColors[(n - 1) % candyColors.length];
         el.style.animation = 'none';
         el.style.transition = 'none';
         el.style.transform = 'none';
-        ballsPhysics.push({ el: el, num: numStr, x: R, y: R * 1.6, vx: 0, vy: 0, settled: true });
-        addedNew = true;
+        globeEl.appendChild(el);
+        ballsPhysics.push({ el: el, numInt: n, num: numStr, x: R, y: R * 1.6, vx: 0, vy: 0, settled: true });
       }
-    });
+    }
 
-    if (addedNew && ballsPhysics.length > 0) {
-      var rBall = (ballsPhysics[0].el.offsetWidth || 18) / 2;
-      arrangeRestingPyramid(ballsPhysics, R, rBall);
+    // Ajusta o tamanho das 50 bolinhas proporcionalmente ao raio do globo
+    var ballSize = Math.max(11, Math.round(R * 0.175));
+    var fontSize = Math.max(6, Math.round(ballSize * 0.48));
+    var drawnSet = getDrawnNumbersSet();
+
+    for (var i = 0; i < ballsPhysics.length; i++) {
+      var bp = ballsPhysics[i];
+      bp.el.style.width = ballSize + 'px';
+      bp.el.style.height = ballSize + 'px';
+      bp.el.style.fontSize = fontSize + 'px';
+      bp.el.style.display = drawnSet[bp.numInt] ? 'none' : 'flex';
     }
   }
 
@@ -494,7 +512,7 @@
     var activeBalls = ballsPhysics.filter(function(b) { return b.el.style.display !== 'none'; });
 
     if (R > 0 && activeBalls.length > 0) {
-      var rBall = (activeBalls[0].el.offsetWidth || 16) / 2;
+      var rBall = (activeBalls[0].el.offsetWidth || 13) / 2;
       var maxDist = R - rBall - 3;
 
       if (prevR !== R) {
